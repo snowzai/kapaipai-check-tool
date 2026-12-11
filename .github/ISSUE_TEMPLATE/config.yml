@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 下載最新版書籤
+    url: https://github.com/snowzai/kapaipai-check-tool/releases/latest
+    about: 遇到問題請先重新安裝最新版，卡拍拍改版後舊版書籤可能無法使用

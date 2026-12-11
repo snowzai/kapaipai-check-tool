@@ -1,0 +1,87 @@
+name: 回報問題
+description: 查詢失敗、結果不正確、面板顯示異常等問題
+title: "[問題] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感謝回報！回報前請先到 [最新版 Release](https://github.com/snowzai/kapaipai-check-tool/releases/latest) 重新安裝書籤，卡拍拍改版後舊版書籤可能無法使用。
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 確認事項
+      options:
+        - label: 我已重新安裝最新版書籤，問題仍然存在
+          required: true
+        - label: 我是在 trade.kapaipai.tw 的頁面上使用書籤
+          required: true
+
+  - type: input
+    id: query
+    attributes:
+      label: 輸入的卡號或卡名
+      description: 在查詢框輸入的內容
+      placeholder: 例如 s10a 073、超夢ex
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: 實際結果
+      description: 發生了什麼？如果有錯誤訊息，請貼上查詢框下方狀態列的文字
+      placeholder: 例如：狀態列顯示「查詢失敗：API code 10007」
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 預期結果
+      description: 你認為應該出現什麼？可以附上卡拍拍網站上的對應頁面連結
+      placeholder: 例如：日文欄應該要有 S10a-073 CHR
+    validations:
+      required: false
+
+  - type: dropdown
+    id: browser
+    attributes:
+      label: 瀏覽器
+      options:
+        - Chrome
+        - Edge
+        - Safari
+        - Firefox
+        - 其他（請在補充說明寫出）
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: 裝置
+      options:
+        - 電腦
+        - 手機
+        - 平板
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: 書籤版本
+      description: 安裝時下載的 Release 版本，不確定可留空
+      placeholder: 例如 v1.1.1
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截圖或補充說明
+      description: 可以直接把截圖貼到這裡
+    validations:
+      required: false
