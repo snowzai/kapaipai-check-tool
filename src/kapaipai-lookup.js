@@ -74,20 +74,30 @@
   const imageUrl = (r) => IMG_BASE + [r.game, r.cardGlobalKey, r.packId, r.packCardId, r.rare[0] || '']
     .map(encodeURIComponent).join('/') + '.jpg';
 
-  /* API 本身是模糊搜尋（卡號、中文名、日文名都會比對），回傳所有遊戲的卡，這裡只留寶可夢三種語言 */
-  const search = async (query) => {
-    const params = new URLSearchParams({ game: '', name: query });
+  /* API 本身是模糊搜尋（卡號、中文名、日文名都會比對）；game 必須指定單一遊戲（留空會回 10007 解析參數失敗），所以三種語言並行查詢 */
+  const searchGame = async (game, query) => {
+    const params = new URLSearchParams({ game, name: query });
     const res = await fetch('/api/card/getFilteredList?' + params);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const json = await res.json();
-    if (json.code !== 0) throw new Error(json.msg || 'API code ' + json.code);
-    const list = json.data.list || [];
+    if (json.code !== 0) throw new Error(json.message || json.msg || 'API code ' + json.code);
+    return json.data.list || [];
+  };
+
+  const search = async (query) => {
+    const results = await Promise.allSettled(GAMES.map((g) => searchGame(g.id, query)));
+    const failed = GAMES.filter((g, i) => results[i].status === 'rejected');
+    if (failed.length === GAMES.length) throw results[0].reason;
     const rows = [];
-    for (const card of list) {
-      if (!(card.game in GAME_ORDER)) continue;
-      for (const r of card.rareList || []) rows.push({ ...r, nameJp: card.nameJp, nameZh: card.nameZh });
-    }
-    return { rows, truncated: list.length >= API_LIMIT };
+    const truncated = [];
+    results.forEach((res, i) => {
+      if (res.status !== 'fulfilled') return;
+      if (res.value.length >= API_LIMIT) truncated.push(GAMES[i].label);
+      for (const card of res.value) {
+        for (const r of card.rareList || []) rows.push({ ...r, nameJp: card.nameJp, nameZh: card.nameZh });
+      }
+    });
+    return { rows, truncated, failed: failed.map((g) => g.label) };
   };
 
   /* ---------- UI ---------- */
@@ -249,11 +259,14 @@
     filters.hidden = false;
   };
 
-  const showNameResults = (query, rows, truncated, prefix = '') => {
+  /* 部分語言查詢失敗時附在狀態列後面 */
+  const failNote = (failed) => (failed.length ? '；' + failed.join('、') + '查詢失敗，結果不完整' : '');
+
+  const showNameResults = (query, rows, truncated, failed, prefix = '') => {
     Object.assign(table, { rows, query });
     let text = prefix + '「' + query + '」名稱搜尋共 ' + rows.length + ' 筆';
-    if (truncated) text += '；結果超過網站上限（' + API_LIMIT + ' 張），沒有全部列出，請輸入更完整的名稱或改用卡號';
-    setStatus(text, truncated ? 'warn' : '');
+    if (truncated.length) text += '；' + truncated.join('、') + '結果超過網站上限（' + API_LIMIT + ' 張），沒有全部列出，請輸入更完整的名稱或改用卡號';
+    setStatus(text + failNote(failed), truncated.length || failed.length ? 'warn' : '');
     buildFilters();
     renderTable();
   };
@@ -267,15 +280,15 @@
     const mine = ++seq;
     setStatus('查詢中…');
     try {
-      const { rows, truncated } = await search(query);
+      const { rows, truncated, failed } = await search(query);
       if (mine !== seq) return;
       const code = parseCode(query);
       const matched = code ? rows.filter((r) => r.packId.toUpperCase() === code.pack && normId(r.packCardId, r.packId) === code.num) : [];
       if (matched.length || (code && !rows.length)) {
-        setStatus('「' + query + '」卡號比對共 ' + matched.length + ' 筆');
+        setStatus('「' + query + '」卡號比對共 ' + matched.length + ' 筆' + failNote(failed), failed.length ? 'warn' : '');
         renderColumns(matched);
       } else {
-        showNameResults(query, rows, truncated, code ? '沒有編號符合的卡，改用' : '');
+        showNameResults(query, rows, truncated, failed, code ? '沒有編號符合的卡，改用' : '');
       }
     } catch (err) {
       if (mine !== seq) return;
